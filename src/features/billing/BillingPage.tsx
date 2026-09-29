@@ -81,6 +81,7 @@ const PLANS = [
 export default function BillingPage() {
   const user = useAuthStore((s) => s.user)
   const isPractitioner = user?.role === 'PRACTITIONER'
+  const isBusiness = user?.role === 'BUSINESS'
 
   const { data: subscription, refetch } = useQuery({
     queryKey: ['subscription'],
@@ -149,7 +150,9 @@ export default function BillingPage() {
           const isPro     = plan.id === 'PROFESSIONAL'
           const isRestricted = isPractitioner
             ? plan.id !== 'PRACTITIONER'
-            : plan.id === 'PRACTITIONER'
+            : isBusiness
+              ? plan.id !== 'BUSINESS'
+              : plan.id === 'PRACTITIONER' || plan.id === 'BUSINESS'
 
           return (
             <div

@@ -250,14 +250,9 @@ export default function ReturnsPage() {
   return (
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="page-title">Tax Returns</h1>
-            <p className="page-subtitle">Your ITX return breakdown</p>
-          </div>
-          <div className="text-sm text-slate-500">
-            Tax year: <span className="font-semibold text-navy">{taxYear}</span>
-          </div>
+        <div>
+          <h1 className="page-title">Tax Returns</h1>
+          <p className="page-subtitle">Your ITX return breakdown</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -1,8 +1,8 @@
 import { Outlet, NavLink, useNavigate, Navigate, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, ArrowUpDown, FileText, FolderOpen,
-  MessageSquare, Scale, CreditCard, LogOut, ChevronRight,
-  TrendingUp, ShieldCheck, Users, X, Mail, FileSpreadsheet,
+  MessageSquare, CreditCard, LogOut, ChevronRight,
+  TrendingUp, ShieldCheck, Users, X, Mail, FileSpreadsheet, Layers,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../stores/authStore'
@@ -19,15 +19,16 @@ const PLAN_RANK: Record<Plan, number> = {
 
 const NAV_ITEMS: {
   to: string; icon: React.ElementType; label: string;
-  minPlan?: Plan; adminHide?: boolean; roleOnly?: string; practitionerHide?: boolean
+  minPlan?: Plan; adminHide?: boolean; roleOnly?: string; practitionerHide?: boolean; businessHide?: boolean
 }[] = [
   { to: '/dashboard',            icon: LayoutDashboard, label: 'Dashboard',                       adminHide: true, practitionerHide: true },
   { to: '/returns',              icon: FileText,        label: 'Returns',      minPlan: 'BASIC',  adminHide: true, practitionerHide: true },
+  { to: '/accounting',           icon: ArrowUpDown,     label: 'Accounting',   minPlan: 'BASIC',  roleOnly: 'BUSINESS' },
+  { to: '/fixed-assets',         icon: Layers,          label: 'Fixed Assets', minPlan: 'BASIC',  roleOnly: 'BUSINESS' },
   { to: '/taxpayer-statement',   icon: FileSpreadsheet, label: 'Taxpayer Statement', minPlan: 'BASIC', adminHide: true, practitionerHide: true },
   { to: '/documents',            icon: FolderOpen,      label: 'Documents',    minPlan: 'BASIC',  adminHide: true, practitionerHide: true },
-  { to: '/transactions',         icon: ArrowUpDown,     label: 'Transactions', minPlan: 'PROFESSIONAL' },
+  { to: '/transactions',         icon: ArrowUpDown,     label: 'Transactions', minPlan: 'PROFESSIONAL', businessHide: true },
   { to: '/assistant',            icon: MessageSquare,   label: 'AI Assistant', minPlan: 'PROFESSIONAL' },
-  { to: '/trial-balance',        icon: Scale,           label: 'Trial Balance', minPlan: 'BUSINESS' },
   { to: '/practitioner/clients', icon: Users,           label: 'My Clients',   roleOnly: 'PRACTITIONER' },
 ]
 
@@ -44,6 +45,7 @@ export default function AppShell() {
 
   const isAdmin          = user?.role === 'ADMIN'
   const isPractitioner   = user?.role === 'PRACTITIONER'
+  const isBusiness       = user?.role === 'BUSINESS'
   const isImpersonating  = !!practitionerSession
 
   const { data: billingStatus } = useQuery({
@@ -70,7 +72,8 @@ export default function AppShell() {
           (!item.adminHide || !isAdmin) &&
           (!item.minPlan || userRank >= PLAN_RANK[item.minPlan]) &&
           (!item.roleOnly || user?.role === item.roleOnly) &&
-          (!item.practitionerHide || !isPractitioner || isImpersonating)
+          (!item.practitionerHide || !isPractitioner || isImpersonating) &&
+          (!item.businessHide || !isBusiness)
       )
 
   const handleLogout = () => {

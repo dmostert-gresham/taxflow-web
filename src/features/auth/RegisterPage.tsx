@@ -23,7 +23,9 @@ export default function RegisterPage() {
 
   const [form, setForm] = useState({
     fullName: '', email: '', password: '', role: 'INDIVIDUAL', tin: '', country: 'NAMIBIA',
+    registrationNumber: '',
   })
+  const isBusiness = form.role === 'BUSINESS'
   const [showPass, setShowPass]         = useState(false)
   const [loading, setLoading]           = useState(false)
   const [error, setError]               = useState('')
@@ -80,11 +82,11 @@ export default function RegisterPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="label">Full name</label>
+              <label className="label">{isBusiness ? 'Company name' : 'Full name'}</label>
               <input
                   type="text"
                   className="input"
-                  placeholder="John Smith"
+                  placeholder={isBusiness ? 'Acme (Pty) Ltd' : 'John Smith'}
                   value={form.fullName}
                   onChange={set('fullName')}
                   required
@@ -138,6 +140,20 @@ export default function RegisterPage() {
                 ))}
               </select>
             </div>
+
+            {isBusiness && (
+              <div>
+                <label className="label">Registration number</label>
+                <input
+                    type="text"
+                    className="input"
+                    placeholder="CC/2020/12345"
+                    value={form.registrationNumber}
+                    onChange={set('registrationNumber')}
+                />
+                <p className="text-xs text-slate-400 mt-1">Optional — add it later if you don't have it yet</p>
+              </div>
+            )}
 
             <div>
               <label className="label">Tax jurisdiction</label>

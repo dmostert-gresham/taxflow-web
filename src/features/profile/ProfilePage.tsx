@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, Link } from 'react-router-dom'
-import { User, Mail, Hash, Calendar, Trash2, AlertTriangle, ShieldCheck, FileText, Globe, Briefcase, KeyRound, Eye, EyeOff, Lock } from 'lucide-react'
+import { User, Mail, Hash, Calendar, Trash2, AlertTriangle, ShieldCheck, FileText, Globe, Briefcase, KeyRound, Eye, EyeOff, Lock, Building2, Loader2 } from 'lucide-react'
 import { api, extractErrorMessage } from '../../api/client'
 import { useAuthStore } from '../../stores/authStore'
+import { useMyCompany } from '../companies/CompanyHeader'
 import type { ApiResponse, TaxpayerCategory } from '../../types'
 import toast from 'react-hot-toast'
 import clsx from 'clsx'
@@ -155,24 +156,9 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Details */}
-          <div className="card divide-y divide-slate-100">
-            <DetailRow icon={<User size={15} className="text-slate-400" />} label="Full name">
-              {profile.fullName || '—'}
-            </DetailRow>
-            <DetailRow icon={<Mail size={15} className="text-slate-400" />} label="Email address">
-              {profile.email}
-            </DetailRow>
-            <DetailRow icon={<Hash size={15} className="text-slate-400" />} label="Tax Identification Number (TIN)">
-              {profile.tin || <span className="text-slate-400 italic">Not set</span>}
-            </DetailRow>
-            <DetailRow icon={<Globe size={15} className="text-slate-400" />} label="Tax jurisdiction">
-              {profile.country === 'SOUTH_AFRICA' ? 'South Africa' : 'Namibia'}
-            </DetailRow>
-            <DetailRow icon={<Calendar size={15} className="text-slate-400" />} label="Member since">
-              {memberSince}
-            </DetailRow>
-          </div>
+          {/* Details — editable, merged with Company Details for BUSINESS accounts
+              so the same facts (name/TIN/country) aren't shown or edited twice */}
+          <ProfileDetailsForm profile={profile} memberSince={memberSince} />
 
           {/* Taxpayer Type */}
           <div className="card p-6">
@@ -181,7 +167,9 @@ export default function ProfilePage() {
               <span className="text-sm font-semibold text-slate-700">Taxpayer type</span>
             </div>
             <div className="space-y-2">
-              {CATEGORY_OPTIONS.map(opt => (
+              {CATEGORY_OPTIONS
+                .filter(opt => profile.role !== 'BUSINESS' || opt.value === 'PROVISIONAL')
+                .map(opt => (
                 <button
                   key={opt.value}
                   onClick={() => {
@@ -396,20 +384,136 @@ export default function ProfilePage() {
   )
 }
 
-function DetailRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: React.ReactNode
-  label: string
-  children: React.ReactNode
-}) {
+/**
+ * Merged, always-editable Details card. For a BUSINESS account, fullName/tin/
+ * country are the same facts shown on the Company entity (registered at
+ * signup from the same values) — editing them here saves both together via
+ * PUT /users/me (see UserController.updateProfile / CompanyService.syncFromProfile)
+ * instead of showing two cards with the same data that can drift apart.
+ * "Member since" is display-only, never part of the form payload.
+ */
+function ProfileDetailsForm({ profile, memberSince }: { profile: UserProfile; memberSince: string }) {
+  const queryClient = useQueryClient()
+  const authUser = useAuthStore((s) => s.user)
+  const updateAuthUser = useAuthStore((s) => s.updateUser)
+  const isBusiness = profile.role === 'BUSINESS'
+  const { data: company } = useMyCompany(isBusiness)
+
+  const [form, setForm] = useState({
+    fullName: profile.fullName,
+    email: profile.email,
+    tin: profile.tin,
+    country: profile.country,
+    registrationNumber: '',
+  })
+  const [regNumberLoaded, setRegNumberLoaded] = useState(false)
+  const [formError, setFormError] = useState('')
+
+  // registrationNumber has no User-side copy, so it can only be prefilled
+  // once the company query resolves (async) — everything else comes
+  // synchronously from `profile` above.
+  useEffect(() => {
+    if (isBusiness && company && !regNumberLoaded) {
+      setForm((f) => ({ ...f, registrationNumber: company.registrationNumber ?? '' }))
+      setRegNumberLoaded(true)
+    }
+  }, [isBusiness, company, regNumberLoaded])
+
+  const updateMutation = useMutation({
+    mutationFn: async () => {
+      const res = await api.put<ApiResponse<Record<string, unknown>>>('/users/me', {
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        tin: form.tin.trim(),
+        country: form.country,
+        ...(isBusiness ? { registrationNumber: form.registrationNumber.trim() || undefined } : {}),
+      })
+      return res.data.data
+    },
+    onSuccess: () => {
+      toast.success('Profile updated')
+      queryClient.invalidateQueries({ queryKey: ['profile'] })
+      if (isBusiness) queryClient.invalidateQueries({ queryKey: ['my-company'] })
+      if (authUser) {
+        updateAuthUser({
+          ...authUser,
+          fullName: form.fullName.trim(),
+          email: form.email.trim(),
+          tin: form.tin.trim(),
+          country: form.country,
+        })
+      }
+    },
+    onError: (err) => setFormError(extractErrorMessage(err)),
+  })
+
+  const set = (field: keyof typeof form) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      setForm((f) => ({ ...f, [field]: e.target.value }))
+
   return (
-    <div className="flex items-center gap-4 px-5 py-4">
-      <div className="w-5 flex items-center justify-center shrink-0">{icon}</div>
-      <div className="text-xs text-slate-400 w-48 shrink-0">{label}</div>
-      <div className="text-sm font-medium text-navy">{children}</div>
+    <div className="card p-6 space-y-4">
+      <form
+        onSubmit={(e) => { e.preventDefault(); setFormError(''); updateMutation.mutate() }}
+        className="space-y-4"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="label flex items-center gap-1.5">
+              <User size={13} className="text-slate-400" /> {isBusiness ? 'Company name' : 'Full name'}
+            </label>
+            <input className="input" type="text" value={form.fullName} onChange={set('fullName')} required />
+          </div>
+          <div>
+            <label className="label flex items-center gap-1.5">
+              <Mail size={13} className="text-slate-400" /> Email address
+            </label>
+            <input className="input" type="email" value={form.email} onChange={set('email')} required />
+          </div>
+          <div>
+            <label className="label flex items-center gap-1.5">
+              <Hash size={13} className="text-slate-400" /> Tax Identification Number (TIN)
+            </label>
+            <input
+              className="input" type="text" value={form.tin}
+              onChange={(e) => setForm((f) => ({ ...f, tin: e.target.value.replace(/\D/g, '') }))}
+              maxLength={8} required
+            />
+          </div>
+          <div>
+            <label className="label flex items-center gap-1.5">
+              <Globe size={13} className="text-slate-400" /> Tax jurisdiction
+            </label>
+            <select className="input" value={form.country} onChange={set('country')}>
+              <option value="NAMIBIA">Namibia</option>
+              <option value="SOUTH_AFRICA">South Africa</option>
+            </select>
+          </div>
+          {isBusiness && (
+            <div>
+              <label className="label flex items-center gap-1.5">
+                <Building2 size={13} className="text-slate-400" /> Registration number
+              </label>
+              <input className="input" type="text" value={form.registrationNumber} onChange={set('registrationNumber')} />
+            </div>
+          )}
+        </div>
+
+        {formError && (
+          <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-600">
+            {formError}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-4 pt-3 border-t border-slate-100">
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <Calendar size={13} /> Member since {memberSince}
+          </div>
+          <button type="submit" disabled={updateMutation.isPending} className="btn-primary flex items-center gap-2 shrink-0">
+            {updateMutation.isPending ? <><Loader2 size={15} className="animate-spin" /> Saving…</> : 'Save'}
+          </button>
+        </div>
+      </form>
     </div>
   )
 }
