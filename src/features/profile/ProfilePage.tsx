@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, Link } from 'react-router-dom'
-import { User, Mail, Hash, Calendar, Trash2, AlertTriangle, ShieldCheck, FileText, Globe, Briefcase, KeyRound, Eye, EyeOff, Lock, Building2, Loader2 } from 'lucide-react'
+import { User, Mail, Hash, Calendar, Trash2, AlertTriangle, ShieldCheck, FileText, Globe, Briefcase, KeyRound, Eye, EyeOff, Lock, Building2, Loader2, Phone, MessageCircle } from 'lucide-react'
 import { api, extractErrorMessage } from '../../api/client'
 import { useAuthStore } from '../../stores/authStore'
 import { useMyCompany } from '../companies/CompanyHeader'
@@ -17,6 +17,8 @@ interface UserProfile {
   role: string
   country: string
   taxpayerCategory: TaxpayerCategory
+  phoneNumber?: string
+  whatsappOptIn?: boolean
   createdAt: string
 }
 
@@ -405,6 +407,8 @@ function ProfileDetailsForm({ profile, memberSince }: { profile: UserProfile; me
     tin: profile.tin,
     country: profile.country,
     registrationNumber: '',
+    phoneNumber: profile.phoneNumber ?? '',
+    whatsappOptIn: profile.whatsappOptIn ?? false,
   })
   const [regNumberLoaded, setRegNumberLoaded] = useState(false)
   const [formError, setFormError] = useState('')
@@ -426,6 +430,8 @@ function ProfileDetailsForm({ profile, memberSince }: { profile: UserProfile; me
         email: form.email.trim(),
         tin: form.tin.trim(),
         country: form.country,
+        phoneNumber: form.phoneNumber.trim(),
+        whatsappOptIn: form.whatsappOptIn,
         ...(isBusiness ? { registrationNumber: form.registrationNumber.trim() || undefined } : {}),
       })
       return res.data.data
@@ -489,6 +495,20 @@ function ProfileDetailsForm({ profile, memberSince }: { profile: UserProfile; me
               <option value="SOUTH_AFRICA">South Africa</option>
             </select>
           </div>
+          <div>
+            <label className="label flex items-center gap-1.5">
+              <Phone size={13} className="text-slate-400" /> Mobile number (optional)
+            </label>
+            <input
+              className="input" type="tel" inputMode="tel" placeholder="+264811234567"
+              value={form.phoneNumber}
+              onChange={(e) => {
+                const phoneNumber = e.target.value.replace(/[^\d+]/g, '')
+                setForm((f) => ({ ...f, phoneNumber, whatsappOptIn: phoneNumber ? f.whatsappOptIn : false }))
+              }}
+              maxLength={16}
+            />
+          </div>
           {isBusiness && (
             <div>
               <label className="label flex items-center gap-1.5">
@@ -498,6 +518,24 @@ function ProfileDetailsForm({ profile, memberSince }: { profile: UserProfile; me
             </div>
           )}
         </div>
+
+        <label className="flex items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 cursor-pointer">
+          <input
+            type="checkbox" className="mt-0.5"
+            checked={form.whatsappOptIn}
+            disabled={!form.phoneNumber}
+            onChange={(e) => setForm((f) => ({ ...f, whatsappOptIn: e.target.checked }))}
+          />
+          <span>
+            <span className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
+              <MessageCircle size={13} className="text-slate-400" /> Send me filing reminders on WhatsApp
+            </span>
+            <span className="block text-xs text-slate-400 mt-0.5">
+              Get the 3, 2 and 1 month deadline reminders on WhatsApp as well as email. Requires a mobile
+              number in international format (e.g. +264…). You can turn this off at any time.
+            </span>
+          </span>
+        </label>
 
         {formError && (
           <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-600">

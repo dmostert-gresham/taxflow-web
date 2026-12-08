@@ -23,6 +23,20 @@ import CompanyDocumentsPage from './features/companies/CompanyDocumentsPage'
 import PrivacyPolicyPage from './features/legal/PrivacyPolicyPage'
 import ForgotPasswordPage from './features/auth/ForgotPasswordPage'
 import ResetPasswordPage from './features/auth/ResetPasswordPage'
+import BooksLayout from './features/books/BooksLayout'
+import SalesPage from './features/books/SalesPage'
+import PurchasesPage from './features/books/PurchasesPage'
+import ContactsPage from './features/books/ContactsPage'
+import BankingPage from './features/books/BankingPage'
+import JournalsPage from './features/books/JournalsPage'
+import VatPage from './features/books/VatPage'
+import ReportsPage from './features/books/ReportsPage'
+import AccountsPage from './features/books/AccountsPage'
+import BooksSettingsPage from './features/books/SettingsPage'
+import PayrollPage from './features/books/PayrollPage'
+import BudgetsPage from './features/books/BudgetsPage'
+import ItemsPage from './features/books/ItemsPage'
+import ProjectsPage from './features/books/ProjectsPage'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -84,6 +98,22 @@ export default function App() {
         <Route path="assistant"     element={<AssistantPage />} />
         <Route path="billing"       element={<BillingPage />} />
         <Route path="profile"       element={<ProfilePage />} />
+        <Route path="books" element={<BooksLayout />}>
+          <Route index element={<Navigate to="sales" replace />} />
+          <Route path="sales"    element={<SalesPage />} />
+          <Route path="purchases" element={<PurchasesPage />} />
+          <Route path="contacts" element={<ContactsPage />} />
+          <Route path="banking"  element={<BankingPage />} />
+          <Route path="journals" element={<JournalsPage />} />
+          <Route path="vat"      element={<VatPage />} />
+          <Route path="reports"  element={<ReportsPage />} />
+          <Route path="payroll"  element={<PayrollPage />} />
+          <Route path="budgets"  element={<BudgetsPage />} />
+          <Route path="items"    element={<ItemsPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="accounts" element={<AccountsPage />} />
+          <Route path="settings" element={<BooksSettingsPage />} />
+        </Route>
           <Route path="/admin/users"           element={<AdminUsersPage />} />
           <Route path="practitioner/clients"  element={<PractitionerClientsPage />} />
       </Route>

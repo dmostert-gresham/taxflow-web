@@ -2,7 +2,7 @@ import { Outlet, NavLink, useNavigate, Navigate, useLocation } from 'react-route
 import {
   LayoutDashboard, ArrowUpDown, FileText, FolderOpen,
   MessageSquare, CreditCard, LogOut, ChevronRight,
-  TrendingUp, ShieldCheck, Users, X, Mail, FileSpreadsheet, Layers,
+  TrendingUp, ShieldCheck, Users, X, Mail, FileSpreadsheet, Layers, BookOpen,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../stores/authStore'
@@ -20,9 +20,12 @@ const PLAN_RANK: Record<Plan, number> = {
 const NAV_ITEMS: {
   to: string; icon: React.ElementType; label: string;
   minPlan?: Plan; adminHide?: boolean; roleOnly?: string; practitionerHide?: boolean; businessHide?: boolean
+  roles?: string[]
 }[] = [
   { to: '/dashboard',            icon: LayoutDashboard, label: 'Dashboard',                       adminHide: true, practitionerHide: true },
   { to: '/returns',              icon: FileText,        label: 'Returns',      minPlan: 'BASIC',  adminHide: true, practitionerHide: true },
+  // Books: business owners (on BUSINESS) and advisers they invite (practitioners); access is checked per organisation.
+  { to: '/books',                icon: BookOpen,        label: 'Books',        roles: ['BUSINESS', 'PRACTITIONER'] },
   { to: '/accounting',           icon: ArrowUpDown,     label: 'Accounting',   minPlan: 'BASIC',  roleOnly: 'BUSINESS' },
   { to: '/fixed-assets',         icon: Layers,          label: 'Fixed Assets', minPlan: 'BASIC',  roleOnly: 'BUSINESS' },
   { to: '/taxpayer-statement',   icon: FileSpreadsheet, label: 'Taxpayer Statement', minPlan: 'BASIC', adminHide: true, practitionerHide: true },
@@ -72,6 +75,7 @@ export default function AppShell() {
           (!item.adminHide || !isAdmin) &&
           (!item.minPlan || userRank >= PLAN_RANK[item.minPlan]) &&
           (!item.roleOnly || user?.role === item.roleOnly) &&
+          (!item.roles || (!!user?.role && item.roles.includes(user.role))) &&
           (!item.practitionerHide || !isPractitioner || isImpersonating) &&
           (!item.businessHide || !isBusiness)
       )

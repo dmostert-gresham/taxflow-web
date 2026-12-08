@@ -168,7 +168,7 @@
 
   /* Fade-in animation */
   .animate-fade-in {
-    animation: fadeIn 0.3s ease both;
+    animation: fadeIn 0.3s ease backwards;
   }
   @keyframes fadeIn {
     from { opacity: 0; transform: translateY(6px); }
@@ -177,7 +177,7 @@
 
   /* Slide-in from left (sidebar) */
   .animate-slide-in {
-    animation: slideIn 0.2s ease both;
+    animation: slideIn 0.2s ease backwards;
   }
   @keyframes slideIn {
     from { opacity: 0; transform: translateX(-8px); }

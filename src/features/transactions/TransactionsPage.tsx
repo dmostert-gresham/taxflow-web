@@ -44,9 +44,6 @@ const CATEGORY_CONFIG: Record<string, { label: string; color: string; emoji: str
   STUDY_LOAN:          { label: 'Study Loan Interest',   color: 'badge-blue',   emoji: '📚', hex: '#60A0D8', group: 'Deductions' },
   MEDICAL:             { label: 'Medical',               color: 'badge-blue',   emoji: '🏥', hex: '#2E75B6', group: 'Deductions' },
   DONATIONS:           { label: 'Donations',             color: 'badge-blue',   emoji: '❤️', hex: '#7BBFE8', group: 'Deductions' },
-  // Donations to a non-approved body — never deductible. Kept visually next to
-  // DONATIONS (same icon) but muted, so it's clearly not one of the amounts deducted.
-  DONATIONS_NON_DEDUCTIBLE: { label: 'Donations (Non-Deductible)', color: 'badge-gray', emoji: '❤️', hex: '#B0BEC5', group: 'Deductions' },
   HOME_OFFICE:         { label: 'Home Office',           color: 'badge-blue',   emoji: '🏡', hex: '#A8D5F5', group: 'Deductions' },
   PROFESSIONAL_FEES:   { label: 'Professional Fees',     color: 'badge-blue',   emoji: '⚖️', hex: '#6AAED6', group: 'Deductions' },
   VEHICLE_BUSINESS:    { label: 'Vehicle (Business)',    color: 'badge-blue',   emoji: '🚘', hex: '#4A8FC0', group: 'Deductions' },
@@ -66,6 +63,10 @@ const CATEGORY_CONFIG: Record<string, { label: string; color: string; emoji: str
   BANK_CHARGES:        { label: 'Bank Charges',          color: 'badge-gray',   emoji: '🏦', hex: '#CFD8DC', group: 'Personal' },
   CASH_WITHDRAWAL:     { label: 'Cash Withdrawal',       color: 'badge-gray',   emoji: '💵', hex: '#D0DCE8', group: 'Personal' },
   SAVINGS_TRANSFER:    { label: 'Savings Transfer',      color: 'badge-gray',   emoji: '💾', hex: '#C5D5E5', group: 'Personal' },
+  // Donations to a non-approved body — never deductible, so it lives with the other
+  // non-deductible categories (and stays out of the Deductions total). Same icon as
+  // DONATIONS, muted, so it's clearly not one of the amounts deducted.
+  DONATIONS_NON_DEDUCTIBLE: { label: 'Donations (Non-Deductible)', color: 'badge-gray', emoji: '❤️', hex: '#B0BEC5', group: 'Personal' },
 
   // ── Tax ───────────────────────────────────────────────────────────────────
   TAX_PAYE:            { label: 'PAYE Tax',              color: 'badge-orange', emoji: '🏛️', hex: '#FF8C55', group: 'Tax' },
@@ -151,17 +152,20 @@ const GROUP_ORDER: Record<ViewMode, string[]> = {
   ACCOUNTING: ['Income', 'Expenses', 'Tax Payments', 'Transfers & Loans', 'Other'],
 }
 
-function groupLabel(cat: string, viewMode: ViewMode): string {
-  const taxGroup = CATEGORY_CONFIG[cat]?.group ?? 'Other'
+function groupLabel(cat: string, viewMode: ViewMode, country?: string): string {
+  let taxGroup = CATEGORY_CONFIG[cat]?.group ?? 'Other'
+  // A category that's deductible in principle but not in this jurisdiction (e.g. an
+  // individual's medical spend in Namibia) belongs with the non-deductible Personal group.
+  if (taxGroup === 'Deductions' && !isDeductibleForCountry(cat, country)) taxGroup = 'Personal'
   if (viewMode === 'TAX') return taxGroup
   return ACCOUNTING_GROUP_OVERRIDE[cat] ?? TAX_GROUP_TO_ACCOUNTING_GROUP[taxGroup] ?? 'Other'
 }
 
 // Shared by every dropdown that lets a user pick a category (inline row editor,
 // filter panel, bulk-classify bar) so the two view modes can't drift out of sync.
-function groupedCategoryOptions(viewMode: ViewMode): [string, string[]][] {
+function groupedCategoryOptions(viewMode: ViewMode, country?: string): [string, string[]][] {
   const groups = ALL_CATEGORIES.reduce<Record<string, string[]>>((acc, cat) => {
-    const group = groupLabel(cat, viewMode)
+    const group = groupLabel(cat, viewMode, country)
     if (!acc[group]) acc[group] = []
     acc[group].push(cat)
     return acc
@@ -281,6 +285,7 @@ function CategoryCell({
   onSave: (id: number, category: string) => Promise<void>
   viewMode: ViewMode
 }) {
+  const country = useAuthStore((s) => s.user?.country)
   const [editing, setEditing] = useState(false)
   const [selected, setSelected] = useState(transaction.category ?? '')
   const [saving, setSaving] = useState(false)
@@ -309,7 +314,7 @@ function CategoryCell({
               autoFocus
           >
             <option value="">— Select category —</option>
-            {groupedCategoryOptions(viewMode).map(([group, cats]) => (
+            {groupedCategoryOptions(viewMode, country).map(([group, cats]) => (
                 <optgroup key={group} label={group}>
                   {cats.map((cat) => (
                       <option key={cat} value={cat}>
@@ -835,6 +840,7 @@ export default function TransactionsPage() {
   const fileRef     = useRef<HTMLInputElement>(null)
   const taxYear     = useTaxYearStore((s) => s.taxYear)
   const taxpayerCategory = useAuthStore((s) => s.user?.taxpayerCategory ?? 'PROVISIONAL')
+  const country = useAuthStore((s) => s.user?.country)
   const isPayeOnly = taxpayerCategory === 'PAYE_ONLY'
 
   const [importFile,    setImportFile]    = useState<File | null>(null)
@@ -1033,11 +1039,11 @@ export default function TransactionsPage() {
     const sums: Record<string, number> = {}
     for (const t of displayed) {
       if (!t.category) continue
-      const group = groupLabel(t.category, viewMode)
+      const group = groupLabel(t.category, viewMode, country)
       sums[group] = (sums[group] ?? 0) + Math.abs(t.amount)
     }
     return sums
-  }, [displayed, viewMode])
+  }, [displayed, viewMode, country])
 
   // Group by tax year, most recent first
   const byYear = useMemo(() => displayed.reduce<Record<string, Transaction[]>>((acc, tx) => {
@@ -1212,7 +1218,7 @@ export default function TransactionsPage() {
                   className="input text-sm w-full"
                 >
                   <option value="">All categories</option>
-                  {groupedCategoryOptions(viewMode).map(([group, cats]) => (
+                  {groupedCategoryOptions(viewMode, country).map(([group, cats]) => (
                     <optgroup key={group} label={group}>
                       {cats.map((cat) => (
                         <option key={cat} value={cat}>
@@ -1400,7 +1406,7 @@ export default function TransactionsPage() {
                        focus:outline-none focus:ring-1 focus:ring-white/40 min-w-[180px]"
           >
             <option value="">— Pick category —</option>
-            {groupedCategoryOptions(viewMode).map(([group, cats]) => (
+            {groupedCategoryOptions(viewMode, country).map(([group, cats]) => (
               <optgroup key={group} label={group}>
                 {cats.map((cat) => (
                   <option key={cat} value={cat}>
